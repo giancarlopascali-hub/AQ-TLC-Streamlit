@@ -1,4 +1,4 @@
-AQ-TLC Desktop v1.4.1 for Windows (64-bit)
+AQ-TLC Desktop v1.4.2 for Windows (64-bit)
 
 1. Extract the whole ZIP before running the app.
 2. Keep AQ-TLC-Desktop.exe and the _internal folder together.
@@ -18,6 +18,9 @@ Split and Keep single choices, measured and fitted curves, and model-allocated
 areas appear in the analysis and report views.
 The Lines tool grabs an existing boundary line only within 8 visible pixels,
 including while zoomed in. Starting farther away draws a new line.
+Rotating a plate in the app now samples lanes in the direction shown on screen.
+Quarter turns no longer reverse peak positions or clip the rotated profile.
+Cropping a rotated plate now keeps the selected source pixels.
 Area Calibration now averages replicate standard areas at the same entered
 amount. It assumes zero area means zero amount, fits a curve through that
 assumed point and the measured standards, and uses the last two standards for

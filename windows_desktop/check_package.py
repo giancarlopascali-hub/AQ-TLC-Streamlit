@@ -47,7 +47,7 @@ def main(url: str) -> None:
     status, body = request(port, "GET", "/health")
     assert status == 200 and json.loads(body)["status"] == "ok"
     status, body = request(port, "GET", "/")
-    assert status == 200 and b"AQ-TLC v1.4.1" in body
+    assert status == 200 and b"AQ-TLC v1.4.2" in body
     assert b'id="shoulder-sensitivity"' in body
     assert b'id="default-asymmetry"' in body
     assert b'id="max-peak-asymmetry"' in body
@@ -96,6 +96,46 @@ def main(url: str) -> None:
     data = json.loads(body)
     assert status == 200 and data["ok"] and len(data["data"]["results"][0]["profile_analysis"]) > 0, data
     assert isinstance(data["data"]["results"][0]["fit_groups"], list), data
+
+    # Exercise the packaged backend with the three-quarter-turn case that
+    # previously reversed peak positions. The result must match a photo
+    # rotated before upload.
+    sideways = Image.new("RGB", (100, 60), color=(180, 180, 180))
+    for x_start, gray in ((18, 35), (61, 65)):
+        for x in range(x_start, x_start + 9):
+            for y in range(25, 35):
+                sideways.putpixel((x, y), (gray, gray, gray))
+
+    def data_url_for(plate: Image.Image) -> str:
+        image_buffer = io.BytesIO()
+        plate.save(image_buffer, format="PNG")
+        return "data:image/png;base64," + base64.b64encode(image_buffer.getvalue()).decode("ascii")
+
+    rotation_settings = {
+        "peak_detection": True, "peak_prominence": 50, "peak_distance": 4,
+        "peak_threshold": 50, "smooth_sigma": 0, "polarity_mode": "dark",
+    }
+    rotation_cases = (
+        ("in-app", sideways, {"id": 1, "cx": 50, "cy": 30, "w": 10, "h": 80,
+                              "angle": -3 * math.pi / 2}),
+        ("external", sideways.transpose(Image.Transpose.ROTATE_90),
+         {"id": 1, "cx": 30, "cy": 49, "w": 10, "h": 80, "angle": 0}),
+    )
+    rotation_results = []
+    for label, plate, lane in rotation_cases:
+        message = {
+            "protocol_version": 1, "action": "generate_profiles",
+            "request_id": f"smoke-rotation-{label}",
+            "payload": {**rotation_settings, "image": data_url_for(plate), "lanes": [lane]},
+        }
+        status, body = request(port, "POST", "/api", message)
+        result = json.loads(body)
+        assert status == 200 and result["ok"], result
+        rotation_results.append(result["data"]["results"][0])
+    assert rotation_results[0]["profile_analysis"] == rotation_results[1]["profile_analysis"]
+    assert [(peak["idx"], peak["rf"]) for peak in rotation_results[0]["peaks"]] == [
+        (peak["idx"], peak["rf"]) for peak in rotation_results[1]["peaks"]
+    ]
 
     doublet = {
         "image": synthetic_doublet_image(),
@@ -165,7 +205,7 @@ def main(url: str) -> None:
     status, body = request(port, "POST", "/api", crop)
     data = json.loads(body)
     assert status == 200 and data["ok"] and data["data"]["image"].startswith("data:image/jpeg;base64,"), data
-    print("Packaged app served v1.4.1 source with fixed line hit distance and completed shoulder fits, area conservation, and crop checks.")
+    print("Packaged app served v1.4.2 source with corrected rotation, fixed line hit distance, shoulder fits, area conservation, and crop checks.")
 
 
 if __name__ == "__main__":
