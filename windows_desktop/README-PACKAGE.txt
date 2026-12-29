@@ -1,4 +1,4 @@
-AQ-TLC Desktop v1.4.2 for Windows (64-bit)
+AQ-TLC Desktop v1.5 for Windows (64-bit)
 
 1. Extract the whole ZIP before running the app.
 2. Keep AQ-TLC-Desktop.exe and the _internal folder together.
@@ -16,6 +16,9 @@ Default asymmetry is checked and uses the original splitting calculation.
 Uncheck it to set Maximum peak asymmetry (R) from 1 to 5 (starting at 1).
 Split and Keep single choices, measured and fitted curves, and model-allocated
 areas appear in the analysis and report views.
+Area calibration integrates the smoothed signal before lane normalisation.
+Relative percentages still use normalised areas. Recalculate earlier calibration
+results before comparing measurements across versions.
 The Lines tool grabs an existing boundary line only within 8 visible pixels,
 including while zoomed in. Starting farther away draws a new line.
 Rotating a plate in the app now samples lanes in the direction shown on screen.

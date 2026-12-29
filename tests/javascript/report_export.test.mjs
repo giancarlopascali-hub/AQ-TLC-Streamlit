@@ -33,6 +33,11 @@ globalThis.alert = message => { throw new Error(`Unexpected alert: ${message}`);
 const { state } = await import('../../frontend/modules/state.js');
 const { exportReport } = await import('../../frontend/modules/export.js');
 
+function standardLane(peaks) {
+  return { id: 2, profile_display: peaks.flatMap(peak => [0, peak.area, 0]),
+    peaks: peaks.map((peak, i) => ({ ...peak, area_lb: 3 * i, area_rb: 3 * i + 2 })) };
+}
+
 function makeLane() {
   const measured = [0, 1, 2, 3, 6, 9, 7, 3, 1, 0, 0];
   const groupId = '1:5';
@@ -160,10 +165,11 @@ test('area calibration report uses replicate mean areas and labels proportional 
   const lane = state.activeLane;
   lane.peaks = [{ idx: 5, rf: 0.5, area: 15, area_lb: 4, area_rb: 6, type: 'A' }];
   lane.fit_groups = [];
-  state.lanes.push({ id: 2, peaks: [
+  lane.profile_display = [0, 0, 0, 0, 0, 15, 0, 0, 0, 0, 0];
+  state.lanes.push(standardLane([
     { type: 'S', area: 8, calibrationValue: 10 },
     { type: 'S', area: 12, calibrationValue: 10 },
-  ] });
+  ]));
   state.integrationMethod = 'calibration';
   state.shoulderSensitivity = 0;
   const popup = makePopup();
@@ -183,11 +189,12 @@ test('area calibration report uses the assumed zero point and linear upper extra
     { idx: 6, rf: 0.4, area: 900, area_lb: 5, area_rb: 7, type: 'A' },
   ];
   lane.fit_groups = [];
-  state.lanes.push({ id: 2, peaks: [
+  lane.profile_display = [0, 0, 0, 0, 0, 0, 900, 0, 0, 0, 0];
+  state.lanes.push(standardLane([
     { type: 'S', area: 553.9, calibrationValue: 50 },
     { type: 'S', area: 755.3, calibrationValue: 80 },
     { type: 'S', area: 859.65, calibrationValue: 100 },
-  ] });
+  ]));
   state.integrationMethod = 'calibration';
   state.shoulderSensitivity = 0;
   const popup = makePopup();
@@ -209,10 +216,11 @@ test('area calibration report fits two measured levels with the assumed zero poi
     { idx: 6, rf: 0.4, area: 1.5, area_lb: 5, area_rb: 7, type: 'A' },
   ];
   lane.fit_groups = [];
-  state.lanes.push({ id: 2, peaks: [
+  lane.profile_display = [0, 0, 0, 0, 0.5, 0, 1.5, 0, 0, 0, 0];
+  state.lanes.push(standardLane([
     { type: 'S', area: 1, calibrationValue: 1 },
     { type: 'S', area: 2, calibrationValue: 4 },
-  ] });
+  ]));
   state.integrationMethod = 'calibration';
   state.shoulderSensitivity = 0;
   const popup = makePopup();

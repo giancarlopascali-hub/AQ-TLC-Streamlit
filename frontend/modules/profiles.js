@@ -27,7 +27,7 @@
  */
 
 import { state, $                                          } from './state.js';
-import { calculateRf, calculatePeakArea, findPeakBounds,
+import { calculateRf, calculatePeakArea, calibrationArea, findPeakBounds,
          buildAreaCalibrationModel, calculateMWCalibrationCurve } from './analysis.js';
 import { cancelPendingProfileRequests, updateDensitograms  } from './api.js';
 import { render                                            } from './render.js';
@@ -229,7 +229,7 @@ export function buildFitGroupsHTML(lane, isExport = false) {
       : NaN;
     const details = [
       `Shape mode ${Number.isFinite(quality.max_peak_asymmetry) ? 'R limit' : 'Default asymmetry'}`,
-      `Measured cluster ${metric(group.measured_cluster_area, 1)} AU (${fitIntegrationSegments(group).length} Width ${metric(group.width_threshold, 0)}% component window${fitIntegrationSegments(group).length === 1 ? '' : 's'})`,
+      `${state.integrationMethod === 'calibration' ? 'Normalised fit · ' : ''}Measured cluster ${metric(group.measured_cluster_area, 1)} AU (${fitIntegrationSegments(group).length} Width ${metric(group.width_threshold, 0)}% component window${fitIntegrationSegments(group).length === 1 ? '' : 's'})`,
       `Allocated sum ${metric(allocatedSum, 1)} AU`,
       `Noise ${metric(quality.noise)} AU`,
       `RMSE ${metric(quality.rmse_single)} → ${metric(quality.rmse_double)} AU`,
@@ -294,7 +294,7 @@ function buildPeakTable(l) {
     : `<th style="text-align:left">Peak</th><th style="text-align:center">Rf</th><th style="text-align:right">Area (AU)</th><th style="text-align:right">%</th><th style="text-align:center">Abs Ratio</th><th style="text-align:right">% Corr.</th>`;
 
   const rows = peaks.map((pk, i) =>
-    generatePeakRowHTML(pk, i, method, { totalArea, totalCorr, calModel, mwCurve })
+    generatePeakRowHTML(pk, i, method, { lane: l, totalArea, totalCorr, calModel, mwCurve })
   ).join('');
 
   return `
@@ -324,7 +324,7 @@ export function buildCalibrationNoteHTML(model) {
     const extension = model.levels.length > 1
       ? 'Above the highest standard, the last two measured levels define straight-line extrapolation.'
       : 'Values above the standard use the same proportional line.';
-    description = `Area calibration: ${pooling} Zero area is assumed to mean zero amount. ${method} ${extension}`;
+    description = `Area calibration uses the smoothed signal before lane normalisation. ${pooling} Zero area is assumed to mean zero amount. ${method} ${extension}`;
   }
   if (model.skippedCount) description += ` ${model.skippedCount} incomplete or invalid S spot${model.skippedCount === 1 ? ' was' : 's were'} excluded.`;
   const style = model.error
@@ -353,6 +353,7 @@ export function buildCalibrationNoteHTML(model) {
  * @param {Object}  [opts={}]     - Optional calculated values to avoid re-computing per row.
  * @param {number}  [opts.totalArea]  - Sum of all peak areas in the lane.
  * @param {number}  [opts.totalCorr]  - Sum of all corrected areas in the lane.
+ * @param {Object}  [opts.lane]       - Source of the calibration profile and fit windows.
  * @param {Object}  [opts.calModel]   - Area calibration model (or null).
  * @param {Function}[opts.mwCurve]    - MW calibration function (or null).
  * @param {boolean} [opts.isExport]   - When true, omit interactive data-action attributes.
@@ -385,9 +386,10 @@ export function generatePeakRowHTML(pk, i, method, opts = {}) {
              ${nameAttr}>
     </td>`;
 
-  const areaDisplay = Number(pk.area || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const area = method === 'calibration' ? calibrationArea(opts.lane, pk) : Number(pk.area || 0);
+  const areaDisplay = Number.isFinite(area) ? area.toLocaleString(undefined, { maximumFractionDigits: 1 }) : '—';
   const areaCell = isFittedPeak(pk)
-    ? `<td style="text-align:right">${areaDisplay}<small class="fit-area-label" title="Model integral: ${metric(pk.fit_area, 1)} AU">Model allocated · fit ${metric(pk.fit_area, 1)} AU</small></td>`
+    ? `<td style="text-align:right">${areaDisplay}<small class="fit-area-label" title="Model integral: ${metric(pk.fit_area, 1)} AU">Model allocated · ${method === 'calibration' ? 'normalised ' : ''}fit ${metric(pk.fit_area, 1)} AU</small></td>`
     : `<td style="text-align:right">${areaDisplay}</td>`;
 
   // Type-switch cell (S / N / A) - used by calibration modes
@@ -448,10 +450,9 @@ export function generatePeakRowHTML(pk, i, method, opts = {}) {
     } else if (type === 'N') {
       valCell = `<td style="text-align:right"><span style="color:var(--text-dim); font-size:0.7rem">N/A</span></td>`;
     } else {
-      const calVal = calModel?.evaluate ? calModel.evaluate(pk.area) : null;
+      const calVal = calModel?.evaluate ? calModel.evaluate(area) : null;
       const first = calModel?.levels?.[0];
       const last = calModel?.levels?.at(-1);
-      const area = Number(pk.area);
       const belowMeasured = !calModel?.error && Number.isFinite(area) && area >= 0 && area < first?.area;
       const aboveMeasured = !calModel?.error && Number.isFinite(area) && area > last?.area;
       const areaNote = !Number.isFinite(calVal) ? ''

@@ -1,4 +1,4 @@
-# AQ-TLC Desktop v1.1
+# AQ-TLC Desktop v1.5
 
 AQ-TLC Desktop is a Streamlit-hosted quantitative thin-layer chromatography
 workspace with a three-panel canvas interface for plate geometry,
@@ -39,7 +39,8 @@ runs the Python analysis and returns correlated responses to the browser.
 - Adjustable polarity, sensitivity, resolution and peak-width presentation
 - Manual peak add, move, resize and delete workflows
 - RGB channel-projection controls with custom target and adjustable RGB window, and colour inversion
-- Relative, area-calibration and molecular-weight calibration modes
+- Relative percentages from lane-normalised areas, area calibration from
+  smoothed intensity before lane normalisation, and molecular weight from Rf
 - Active-lane and multi-lane printable reports
 - Up to 50 in-session undo snapshots with `Ctrl+Z` or `Command+Z`
 

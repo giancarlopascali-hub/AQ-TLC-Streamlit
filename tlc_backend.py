@@ -679,6 +679,7 @@ def _fit_shoulder_group(
             "rf": round(calculate_rf(centre, len(signal)), 3),
             "area": allocated_areas[output_index],
             "fit_area": round(fit_areas[source_index], 4),
+            "area_fraction": float(fit_areas[source_index] / sum(fit_areas)),
             "integration_bounds": {"lb": component_bounds[output_index][0], "rb": component_bounds[output_index][1]},
             "curve": [round(float(value), 4) for value in component_curve],
         }
@@ -968,6 +969,7 @@ def _fit_shoulder_group_original(
             "rf": round(calculate_rf(centre, len(signal)), 3),
             "area": allocated_areas[output_index],
             "fit_area": round(fit_areas[source_index], 4),
+            "area_fraction": float(fit_areas[source_index] / sum(fit_areas)),
             "integration_bounds": {"lb": component_bounds[output_index][0], "rb": component_bounds[output_index][1]},
             "curve": [round(float(value), 4) for value in component_curve],
         }

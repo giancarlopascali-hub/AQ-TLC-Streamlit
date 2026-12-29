@@ -10,6 +10,7 @@
  * compute and return values.
  */
 
+import { fitGroups, fitIntegrationSegments, isFittedPeak } from './shoulder.js';
 import { state }                              from './state.js';
 import { RF_ORIGIN_OFFSET, RF_FRONT_OFFSET } from './constants.js';
 
@@ -51,9 +52,8 @@ export function calculateRf(idx, n) {
 // -----------------------------------------------------------------------------
 
 /**
- * Trapezoidal area above the smaller endpoint baseline.  The input must be
- * the backend's origin-to-front `profile_analysis` (normalised 0..100), not
- * the visual/raw density profile.  It mirrors tlc_backend.calculate_peak_area.
+ * Trapezoidal area above the smaller endpoint baseline on either
+ * origin-to-front profile. The caller selects the appropriate signal.
  */
 export function calculatePeakArea(profile, lb, rb) {
   if (!Array.isArray(profile) || profile.length < 2) return 0;
@@ -111,6 +111,33 @@ export function findPeakBounds(profile, apex, thresholdPercent = 50) {
 //  AREA CALIBRATION CURVE
 //                                                                             
 
+/** Integrate d(i) over the current bounds. Never overwrite the stored s(i) area. */
+export function calibrationArea(lane, peak) {
+  const profile = lane?.profile_display ?? lane?.profileDisplay ?? lane?.profile?.slice().reverse() ?? [];
+  if (profile.length < 2) return NaN;
+  const integrate = (left, right) => {
+    if (!Number.isInteger(left) || !Number.isInteger(right)
+        || left < 0 || right >= profile.length || right < left) return NaN;
+    return calculatePeakArea(profile, left, right);
+  };
+  if (!isFittedPeak(peak)) {
+    return integrate(peak.area_lb ?? peak.lb, peak.area_rb ?? peak.rb);
+  }
+
+  // Integrate the measured union once, excluding gaps. Each component gets
+  // its fitted fraction of that signal, even where its own window overlaps.
+  const group = fitGroups(lane).find(item => item.id === peak.fit_group_id);
+  const segments = fitIntegrationSegments(group);
+  const components = group?.components;
+  const component = components?.[peak.fit_component_index];
+  if (!segments.length || !component) return NaN;
+  const measured = segments.reduce((sum, { lb, rb }) => sum + integrate(lb, rb), 0);
+  // Older saved fits contain only the rounded model integrals.
+  const share = component.area_fraction ?? (component.fit_area /
+    components.reduce((sum, item) => sum + Number(item.fit_area), 0));
+  return Number.isFinite(share) && share >= 0 && share <= 1 ? measured * share : NaN;
+}
+
 /** Group replicate standards by entered amount and average their existing areas. */
 export function buildAreaCalibrationModel(lanes = state.lanes) {
   const groups = new Map();
@@ -122,13 +149,13 @@ export function buildAreaCalibrationModel(lanes = state.lanes) {
       const entered = peak.calibrationValue;
       const value = entered === undefined || entered === null || String(entered).trim() === ''
         ? NaN : Number(entered);
-      const area = Number(peak.area);
+      const area = calibrationArea(lane, peak);
       if (value === 0 && Number.isFinite(area) && area > 0) {
         zeroAmountConflict = true;
         continue;
       }
       // A measured 0/0 spot adds no information beyond the assumed origin.
-      if (value === 0 && peak.area !== undefined && peak.area !== null && area === 0) continue;
+      if (value === 0 && area === 0) continue;
       if (!Number.isFinite(value) || value < 0 || !Number.isFinite(area) || area <= 0) {
         skippedCount++;
         continue;

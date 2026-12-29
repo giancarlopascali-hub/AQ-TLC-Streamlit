@@ -47,7 +47,7 @@ def main(url: str) -> None:
     status, body = request(port, "GET", "/health")
     assert status == 200 and json.loads(body)["status"] == "ok"
     status, body = request(port, "GET", "/")
-    assert status == 200 and b"AQ-TLC v1.4.2" in body
+    assert status == 200 and b"AQ-TLC v1.5" in body
     assert b'id="shoulder-sensitivity"' in body
     assert b'id="default-asymmetry"' in body
     assert b'id="max-peak-asymmetry"' in body
@@ -64,6 +64,7 @@ def main(url: str) -> None:
     status, body = request(port, "GET", "/modules/analysis.js")
     assert status == 200 and body == (REPO_ROOT / "frontend" / "modules" / "analysis.js").read_bytes()
     assert b"buildAreaCalibrationModel" in body and b"zeroAmountConflict" in body
+    assert b"calibrationArea(lane, peak)" in body and b"profile_display" in body
     for module in ("coords.js", "events.js"):
         status, body = request(port, "GET", f"/modules/{module}")
         assert status == 200 and body == (REPO_ROOT / "frontend" / "modules" / module).read_bytes()
@@ -205,7 +206,7 @@ def main(url: str) -> None:
     status, body = request(port, "POST", "/api", crop)
     data = json.loads(body)
     assert status == 200 and data["ok"] and data["data"]["image"].startswith("data:image/jpeg;base64,"), data
-    print("Packaged app served v1.4.2 source with corrected rotation, fixed line hit distance, shoulder fits, area conservation, and crop checks.")
+    print("Packaged app served v1.5 source with corrected rotation, fixed line hit distance, shoulder fits, area conservation, and crop checks.")
 
 
 if __name__ == "__main__":
