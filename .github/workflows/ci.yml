@@ -26,7 +26,9 @@ jobs:
       - name: Check installed dependency consistency
         run: python -m pip check
       - name: Audit Python dependencies
-        run: python -m pip install pip-audit && python -m pip_audit -r requirements.txt
+        run: |
+          python -m pip install pip-audit
+          python .github/audit_dependencies.py requirements.txt
       - name: Check Python modules
         run: python -m py_compile streamlit_app.py tlc_backend.py
       - name: Run Python tests
